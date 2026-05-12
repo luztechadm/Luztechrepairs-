@@ -1,0 +1,140 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 0. Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 0.1 Primitives & Helpers
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Work Orders ---
+    function isValidWorkOrder(data) {
+      return data.customerName is string && data.customerName.size() <= 200 &&
+             data.vehicle is string && data.vehicle.size() <= 200 &&
+             data.serviceType in ['Diagnosis', 'Repair', 'Maintenance', 'Software'] &&
+             data.status in ['Pending', 'In Progress', 'Completed', 'Paid', 'Installments', 'Cancelled'] &&
+             data.issue is string && data.issue.size() <= 2000 &&
+             (!('totalCost' in data) || (data.totalCost is number && data.totalCost >= 0)) &&
+             (!('productValue' in data) || (data.productValue is number && data.productValue >= 0)) &&
+             (!('serviceValue' in data) || (data.serviceValue is number && data.serviceValue >= 0)) &&
+             (!('installments' in data) || (data.installments is number && data.installments >= 0)) &&
+             (!('technician' in data) || (data.technician is string && data.technician.size() <= 100)) &&
+             (!('photos' in data) || (data.photos is list && data.photos.size() <= 3)) &&
+             data.ownerId == request.auth.uid;
+    }
+
+    match /workOrders/{orderId} {
+      allow get: if isSignedIn() && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      
+      allow create: if isSignedIn() && isValidId(orderId) && isValidWorkOrder(incoming()) && 
+                    incoming().createdAt == request.time &&
+                    incoming().updatedAt == request.time;
+      
+      allow update: if isOwner(existing().ownerId) && isValidWorkOrder(incoming()) && (
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // Action: Status Update
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          // Action: Content Edit
+          incoming().diff(existing()).affectedKeys().hasOnly(['customerName', 'vehicle', 'serviceType', 'issue', 'totalCost', 'productValue', 'serviceValue', 'installments', 'technician', 'photos', 'updatedAt'])
+        )
+      );
+      
+      allow delete: if isOwner(existing().ownerId);
+    }
+
+    // --- Diagrams ---
+    function isValidDiagram(data) {
+      return data.title is string && data.title.size() <= 200 &&
+             data.category is string && data.category.size() <= 100 &&
+             data.brand is string && data.brand.size() <= 100 &&
+             data.model is string && data.model.size() <= 100 &&
+             data.fileUrl is string && data.fileUrl.size() <= 500 &&
+             (!('thumbnail' in data) || (data.thumbnail is string && data.thumbnail.size() <= 500)) &&
+             (!('tags' in data) || (data.tags is list && data.tags.size() <= 10));
+    }
+
+    match /diagrams/{diagramId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(diagramId) && isValidDiagram(incoming());
+      allow update: if isSignedIn() && isValidDiagram(incoming());
+      allow delete: if isSignedIn();
+    }
+
+    match /categories/{categoryId} {
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isValidId(categoryId);
+    }
+
+    // --- Appointments ---
+    function isValidAppointment(data) {
+      return data.customerName is string && data.customerName.size() <= 200 &&
+             data.vehicle is string && data.vehicle.size() <= 200 &&
+             data.date is string && data.date.size() <= 20 &&
+             data.time is string && data.time.size() <= 20 &&
+             data.type in ['Online', 'Offline'] &&
+             data.status in ['Scheduled', 'Confirmed', 'Completed', 'No Show'] &&
+             (!('observations' in data) || (data.observations is string && data.observations.size() <= 1000)) &&
+             data.ownerId == request.auth.uid;
+    }
+
+    match /appointments/{appointmentId} {
+      allow get: if isSignedIn() && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(appointmentId) && isValidAppointment(incoming());
+      allow update: if isOwner(existing().ownerId) && isValidAppointment(incoming()) && (
+        incoming().ownerId == existing().ownerId &&
+        (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'observations']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['customerName', 'vehicle', 'date', 'time', 'type', 'status', 'observations'])
+        )
+      );
+      allow delete: if isOwner(existing().ownerId);
+    }
+
+    // --- Customers ---
+    function isValidCustomer(data) {
+      return data.name is string && data.name.size() <= 200 &&
+             (!('email' in data) || (data.email is string && (data.email.size() == 0 || data.email.size() <= 200))) &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 50)) &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 500)) &&
+             (!('document' in data) || (data.document is string && data.document.size() <= 50)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 1000)) &&
+             data.ownerId == request.auth.uid;
+    }
+
+    match /customers/{customerId} {
+      allow get: if isSignedIn() && (resource == null || resource.data.ownerId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(customerId) && isValidCustomer(incoming());
+      allow update: if isOwner(existing().ownerId) && isValidCustomer(incoming()) && (
+        incoming().ownerId == existing().ownerId &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'phone', 'address', 'document', 'notes'])
+      );
+      allow delete: if isOwner(existing().ownerId);
+    }
+  }
+}

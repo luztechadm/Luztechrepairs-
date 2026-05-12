@@ -1,0 +1,112 @@
+{
+  "entities": {
+    "workOrder": {
+      "title": "Work Order",
+      "description": "Represents a repair job in the workshop.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerName": { "type": "string" },
+        "vehicle": { "type": "string" },
+        "serviceType": { "type": "string", "enum": ["Diagnosis", "Repair", "Maintenance", "Software"] },
+        "status": { "type": "string", "enum": ["Pending", "In Progress", "Completed", "Cancelled"] },
+        "issue": { "type": "string" },
+        "totalCost": { "type": "number" },
+        "productValue": { "type": "number" },
+        "serviceValue": { "type": "number" },
+        "installments": { "type": "number" },
+        "technician": { "type": "string" },
+        "photos": { "type": "array", "items": { "type": "string" }, "maxItems": 3 },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerName", "vehicle", "status", "ownerId"]
+    },
+    "diagram": {
+      "title": "Electronic Diagram",
+      "description": "Technical diagram for electronics repair.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "brand": { "type": "string" },
+        "model": { "type": "string" },
+        "fileUrl": { "type": "string" },
+        "thumbnail": { "type": "string" },
+        "tags": { "type": "array", "items": { "type": "string" } },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "brand"]
+    },
+    "category": {
+      "title": "Diagram Category",
+      "description": "Organizes diagrams into folders.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" }
+      },
+      "required": ["name"]
+    },
+    "appointment": {
+      "title": "Appointment",
+      "description": "Scheduling for vehicle diagnosis and repair.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "customerName": { "type": "string" },
+        "vehicle": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "time": { "type": "string" },
+        "type": { "type": "string", "enum": ["Online", "Offline"] },
+        "status": { "type": "string", "enum": ["Scheduled", "Confirmed", "Completed", "No Show"] },
+        "observations": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["customerName", "vehicle", "date", "time", "type", "ownerId"]
+    },
+    "customer": {
+      "title": "Customer",
+      "description": "Information about a workshop client.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "document": { "type": "string" },
+        "notes": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "ownerId"]
+    }
+  },
+  "firestore": {
+    "/workOrders/{orderId}": {
+      "schema": "workOrder",
+      "description": "Collection of all work orders."
+    },
+    "/diagrams/{diagramId}": {
+      "schema": "diagram",
+      "description": "Library of electronic diagrams."
+    },
+    "/categories/{categoryId}": {
+      "schema": "category",
+      "description": "Categories for organizing diagrams."
+    },
+    "/appointments/{appointmentId}": {
+      "schema": "appointment",
+      "description": "Vehicle service appointments."
+    },
+    "/customers/{customerId}": {
+      "schema": "customer",
+      "description": "Database of workshop customers."
+    }
+  }
+}

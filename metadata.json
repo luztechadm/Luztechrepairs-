@@ -1,0 +1,8 @@
+{
+  "name": "Remix: Luz Tech Repairs",
+  "description": "Sistema de gestão para oficina de diagnóstico eletrônico, com controle de ordens de serviço e biblioteca de diagramas.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": []
+}
